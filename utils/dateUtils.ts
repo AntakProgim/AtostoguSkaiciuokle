@@ -1,4 +1,4 @@
-import { addDays, isSameDay, isWeekend, format, parseISO, startOfYear, endOfYear, eachDayOfInterval, isWithinInterval } from 'date-fns';
+import { addDays, isSameDay, isWeekend, format, parseISO, startOfYear, endOfYear, eachDayOfInterval, isWithinInterval, startOfDay } from 'date-fns';
 import { lt } from 'date-fns/locale';
 
 // Helper to calculate Catholic Easter Date
@@ -79,8 +79,8 @@ export const isWorkingDay = (date: Date): boolean => {
 };
 
 export const calculateWorkingDays = (startStr: string, endStr: string): number => {
-  const start = parseISO(startStr);
-  const end = parseISO(endStr);
+  const start = startOfDay(parseISO(startStr));
+  const end = startOfDay(parseISO(endStr));
   
   if (start > end) return 0;
 
@@ -89,5 +89,6 @@ export const calculateWorkingDays = (startStr: string, endStr: string): number =
 };
 
 export const formatDateLT = (dateStr: string): string => {
-  return format(parseISO(dateStr), 'yyyy-MM-dd', { locale: lt });
+  if (!dateStr) return '';
+  return format(parseISO(dateStr), 'yyyy.MM.dd', { locale: lt });
 };

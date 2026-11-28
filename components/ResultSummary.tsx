@@ -3,6 +3,7 @@ import React from 'react';
 import { CalculationResult } from '../types';
 import { formatDateLT } from '../utils/dateUtils';
 import { Download, AlertCircle, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
 
 interface Props {
   result: CalculationResult;
@@ -37,6 +38,9 @@ export const ResultSummary: React.FC<Props> = ({ result }) => {
     document.body.removeChild(element);
   };
 
+  const nemokamosExcess = result.nemokamosExcessDays || 0;
+  const generalShortfall = result.unpaidDays - nemokamosExcess;
+
   return (
     <div className="bg-white p-6 rounded-xl shadow-lg border border-indigo-100">
       <div className="flex justify-between items-center mb-6">
@@ -51,24 +55,121 @@ export const ResultSummary: React.FC<Props> = ({ result }) => {
         </button>
       </div>
 
-      {/* Alert Banner */}
-      {result.unpaidDays > 0 && (
-        <div className="bg-red-50 border-2 border-red-500 p-6 mb-8 rounded-xl shadow-md flex flex-col sm:flex-row items-start gap-4 animate-pulse sm:animate-none">
-            <div className="bg-red-100 p-3 rounded-full text-red-600 flex-shrink-0">
-              <AlertTriangle size={32} strokeWidth={2.5} />
-            </div>
-            <div className="flex-1">
-                <h3 className="text-xl font-bold text-red-800 mb-2">Dėmesio: Atostogų likučio nepakanka!</h3>
-                <p className="text-red-700 mb-3 text-lg leading-relaxed">
-                    Pagal įvestus duomenis, jums trūksta atostogų dienų norimam laikotarpiui padengti.
-                </p>
-                <div className="inline-flex items-center gap-2 bg-red-100 text-red-800 px-4 py-2 rounded-lg border border-red-200">
-                  <span className="font-medium">Trūkumas:</span>
-                  <span className="text-xl font-extrabold text-red-600">{result.unpaidDays.toFixed(2)} d.d.</span>
+      {/* Alert Banners Container */}
+      <div className="space-y-4 mb-8">
+        <AnimatePresence>
+          {/* General Unpaid Days Banner */}
+          {generalShortfall > 0 && (
+            <motion.div 
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ 
+                opacity: 1, 
+                x: 0,
+                boxShadow: ["0px 0px 0px rgba(239, 68, 68, 0)", "0px 0px 15px rgba(239, 68, 68, 0.3)", "0px 0px 0px rgba(239, 68, 68, 0)"]
+              }}
+              transition={{ 
+                opacity: { duration: 0.4 },
+                x: { duration: 0.4 },
+                boxShadow: { repeat: Infinity, duration: 2, ease: "easeInOut" }
+              }}
+              className="bg-red-50 border-2 border-red-500 p-6 rounded-xl shadow-md flex flex-col sm:flex-row items-start gap-4 relative overflow-hidden"
+            >
+                <div className="bg-red-100 p-3 rounded-full text-red-600 flex-shrink-0">
+                  <AlertTriangle size={32} strokeWidth={2.5} />
                 </div>
-            </div>
-        </div>
-      )}
+                <div className="flex-1">
+                    <h3 className="text-xl font-bold text-red-800 mb-2">Dėmesio: Atostogų likučio nepakanka!</h3>
+                    <p className="text-red-700 mb-3 text-lg leading-relaxed">
+                        Pagal įvestus duomenis, jums trūksta atostogų dienų norimam laikotarpiui padengti.
+                    </p>
+                    <div className="inline-flex items-center gap-2 bg-red-100 text-red-800 px-4 py-2 rounded-lg border border-red-200">
+                      <span className="font-medium">Trūkumas:</span>
+                      <span className="text-xl font-extrabold text-red-600">{generalShortfall.toFixed(2)} d.d.</span>
+                    </div>
+                </div>
+                <motion.div 
+                  animate={{ opacity: [0.1, 0.3, 0.1] }}
+                  transition={{ repeat: Infinity, duration: 3 }}
+                  className="absolute top-0 right-0 w-32 h-32 bg-red-500/5 rounded-full -mr-16 -mt-16"
+                />
+            </motion.div>
+          )}
+
+          {/* Nemokamos Excess Banner */}
+          {nemokamosExcess > 0 && (
+            <motion.div 
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ 
+                opacity: 1, 
+                x: 0,
+                boxShadow: ["0px 0px 0px rgba(239, 68, 68, 0)", "0px 0px 15px rgba(239, 68, 68, 0.3)", "0px 0px 0px rgba(239, 68, 68, 0)"]
+              }}
+              transition={{ 
+                opacity: { duration: 0.4, delay: 0.1 },
+                x: { duration: 0.4, delay: 0.1 },
+                boxShadow: { repeat: Infinity, duration: 2.2, ease: "easeInOut" }
+              }}
+              className="bg-red-50 border-2 border-red-500 p-6 rounded-xl shadow-md flex flex-col sm:flex-row items-start gap-4 relative overflow-hidden"
+            >
+                <div className="bg-red-100 p-3 rounded-full text-red-600 flex-shrink-0">
+                  <AlertCircle size={32} strokeWidth={2.5} />
+                </div>
+                <div className="flex-1">
+                    <h3 className="text-xl font-bold text-red-800 mb-2">Dėmesio: Viršytas 14 d. nemokamų atostogų limitas!</h3>
+                    <p className="text-red-700 mb-3 text-lg leading-relaxed">
+                        Pagal Darbo kodeksą, per metus suteikiama iki 14 kalendorinių dienų nemokamų atostogų, kurios įskaitomos į darbo stažą kasmetinėms atostogoms gauti. Viršijus šį limitą, perteklinės dienos neįskaitomos.
+                    </p>
+                    <div className="inline-flex items-center gap-2 bg-red-100 text-red-800 px-4 py-2 rounded-lg border border-red-200">
+                      <span className="font-medium">Viršyta:</span>
+                      <span className="text-xl font-extrabold text-red-600">{nemokamosExcess.toFixed(2)} d.d.</span>
+                    </div>
+                </div>
+                <motion.div 
+                  animate={{ opacity: [0.1, 0.3, 0.1] }}
+                  transition={{ repeat: Infinity, duration: 3.2 }}
+                  className="absolute top-0 right-0 w-32 h-32 bg-red-500/5 rounded-full -mr-16 -mt-16"
+                />
+            </motion.div>
+          )}
+
+          {/* Expired Days Banner */}
+          {result.expiredDays && result.expiredDays > 0 && (
+            <motion.div 
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ 
+                opacity: 1, 
+                x: 0,
+                boxShadow: ["0px 0px 0px rgba(239, 68, 68, 0)", "0px 0px 15px rgba(239, 68, 68, 0.3)", "0px 0px 0px rgba(239, 68, 68, 0)"]
+              }}
+              transition={{ 
+                opacity: { duration: 0.4, delay: 0.2 },
+                x: { duration: 0.4, delay: 0.2 },
+                boxShadow: { repeat: Infinity, duration: 2.5, ease: "easeInOut" }
+              }}
+              className="bg-red-50 border-2 border-red-500 p-6 rounded-xl shadow-md flex flex-col sm:flex-row items-start gap-4 relative overflow-hidden"
+            >
+                <div className="bg-red-100 p-3 rounded-full text-red-600 flex-shrink-0">
+                  <AlertTriangle size={32} strokeWidth={2.5} />
+                </div>
+                <div className="flex-1">
+                    <h3 className="text-xl font-bold text-red-800 mb-2">Dėmesio: Yra anuliuotų atostogų dienų!</h3>
+                    <p className="text-red-700 mb-3 text-lg leading-relaxed">
+                        Pagal Lietuvos Darbo kodeksą, nepanaudotos kasmetinės atostogos anuliuojamos po 3 metų. Papildomos atostogos galioja tik einamaisiais metais.
+                    </p>
+                    <div className="inline-flex items-center gap-2 bg-red-100 text-red-800 px-4 py-2 rounded-lg border border-red-200">
+                      <span className="font-medium">Anuliuota:</span>
+                      <span className="text-xl font-extrabold text-red-600">{result.expiredDays.toFixed(2)} d.d.</span>
+                    </div>
+                </div>
+                <motion.div 
+                  animate={{ opacity: [0.1, 0.3, 0.1] }}
+                  transition={{ repeat: Infinity, duration: 3.5 }}
+                  className="absolute top-0 right-0 w-32 h-32 bg-red-500/5 rounded-full -mr-16 -mt-16"
+                />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
@@ -76,11 +177,11 @@ export const ResultSummary: React.FC<Props> = ({ result }) => {
           <span className="text-sm text-blue-600 font-semibold uppercase tracking-wide">Panaudota</span>
           <div className="text-3xl font-bold text-blue-900 mt-1">{result.totalUsed.toFixed(2)} <span className="text-base font-normal text-blue-700">d.d.</span></div>
         </div>
-        <div className={`p-4 rounded-lg border ${result.unpaidDays > 0 ? 'bg-red-50 border-red-100' : 'bg-green-50 border-green-100'}`}>
-           {result.unpaidDays > 0 ? (
+        <div className={`p-4 rounded-lg border ${generalShortfall > 0 ? 'bg-red-50 border-red-100' : 'bg-green-50 border-green-100'}`}>
+           {generalShortfall > 0 ? (
              <>
                 <span className="text-sm text-red-600 font-semibold uppercase tracking-wide flex items-center gap-1"><AlertCircle size={14}/> Trūkumas</span>
-                <div className="text-3xl font-bold text-red-900 mt-1">{result.unpaidDays.toFixed(2)} <span className="text-base font-normal text-red-700">d.d.</span></div>
+                <div className="text-3xl font-bold text-red-900 mt-1">{generalShortfall.toFixed(2)} <span className="text-base font-normal text-red-700">d.d.</span></div>
              </>
            ) : (
              <>
@@ -105,15 +206,24 @@ export const ResultSummary: React.FC<Props> = ({ result }) => {
                 <th className="px-4 py-2 rounded-l-lg">Tipas</th>
                 <th className="px-4 py-2">Periodas</th>
                 <th className="px-4 py-2">Pradinis</th>
+                <th className="px-4 py-2">Panaudota</th>
                 <th className="px-4 py-2 text-right rounded-r-lg">Liko</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {result.balanceSummaries.map(b => (
-                <tr key={b.balanceId} className={b.remaining === 0 ? 'opacity-50' : ''}>
-                  <td className="px-4 py-3 font-medium text-slate-700">{b.type}</td>
+                <tr key={b.balanceId} className={b.isExpired ? 'bg-amber-50' : b.remaining === 0 ? 'opacity-50' : ''}>
+                  <td className="px-4 py-3 font-medium text-slate-700">
+                    {b.type}
+                    {b.warning && (
+                      <div className="text-[10px] text-amber-600 font-bold flex items-center gap-1 mt-0.5">
+                        <AlertCircle size={10} /> {b.warning}
+                      </div>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{formatDateLT(b.periodStart)} — {formatDateLT(b.periodEnd)}</td>
-                  <td className="px-4 py-3 text-slate-600">{b.originalTotal}</td>
+                  <td className="px-4 py-3 text-slate-600">{b.originalTotal.toFixed(2)}</td>
+                  <td className="px-4 py-3 text-slate-600">{(b.originalTotal - b.remaining).toFixed(2)}</td>
                   <td className="px-4 py-3 text-right font-bold text-slate-800">{b.remaining.toFixed(2)}</td>
                 </tr>
               ))}

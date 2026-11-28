@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="lt">
 <head>
@@ -11,8 +10,19 @@
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   
   <style>
-    /* Fix for Google Sites iframe height adjustments if needed */
-    body { background-color: #f8fafc; }
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body { 
+      background-color: #f8fafc; 
+      font-family: 'Inter', sans-serif;
+      color: #1e293b;
+    }
+    /* Custom scrollbar for better look in iframe */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f1f1; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    
+    .animate-fade-in { animation: fadeIn 0.3s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
   </style>
 </head>
 <body>
@@ -23,61 +33,25 @@
     import React, { useState, useEffect, useMemo } from 'https://esm.sh/react@18.2.0';
     import { createRoot } from 'https://esm.sh/react-dom@18.2.0/client';
     import { 
-      Calculator, 
-      Plus, 
-      Trash2, 
-      Download, 
-      AlertCircle, 
-      CheckCircle2, 
-      AlertTriangle,
-      ChevronLeft, 
-      ChevronRight, 
-      Calendar as CalendarIcon,
-      CalendarDays,
-      X,
-      Check,
-      Mail,
-      Bell,
-      CalendarPlus
+      Calculator, Plus, Trash2, Download, AlertCircle, CheckCircle2, AlertTriangle,
+      ChevronLeft, ChevronRight, Calendar as CalendarIcon, CalendarDays, X, Check,
+      Mail, Bell, CalendarPlus, Clock, Info
     } from 'https://esm.sh/lucide-react@0.263.1';
     import { 
-      addDays, 
-      isSameDay, 
-      isWeekend, 
-      format, 
-      parseISO, 
-      startOfYear, 
-      endOfYear, 
-      eachDayOfInterval, 
-      isWithinInterval,
-      startOfMonth,
-      endOfMonth,
-      getDay,
-      addMonths,
-      subMonths,
-      startOfWeek,
-      endOfWeek,
-      isBefore,
-      getDate,
-      areIntervalsOverlapping,
-      differenceInCalendarDays
+      addDays, isSameDay, isWeekend, format, parseISO, startOfYear, endOfYear, 
+      eachDayOfInterval, isWithinInterval, startOfMonth, endOfMonth, getDay,
+      addMonths, subMonths, startOfWeek, endOfWeek, isBefore, getDate,
+      areIntervalsOverlapping, differenceInCalendarDays, startOfDay
     } from 'https://esm.sh/date-fns@2.30.0';
     import { lt } from 'https://esm.sh/date-fns@2.30.0/locale';
 
     // --- UTILS ---
 
     function getEasterDate(year) {
-      const a = year % 19;
-      const b = Math.floor(year / 100);
-      const c = year % 100;
-      const d = Math.floor(b / 4);
-      const e = b % 4;
-      const f = Math.floor((b + 8) / 25);
-      const g = Math.floor((b - f + 1) / 3);
-      const h = (19 * a + b - d - g + 15) % 30;
-      const i = Math.floor(c / 4);
-      const k = c % 4;
-      const l = (32 + 2 * e + 2 * i - h - k) % 7;
+      const a = year % 19, b = Math.floor(year / 100), c = year % 100;
+      const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+      const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+      const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7;
       const m = Math.floor((a + 11 * h + 22 * l) / 451);
       const month = Math.floor((h + l - 7 * m + 114) / 31);
       const day = ((h + l - 7 * m + 114) % 31) + 1;
@@ -85,12 +59,12 @@
     }
 
     const getLithuanianHolidaysData = (year) => {
-      const fixedHolidays = [
+      const fixed = [
         { date: `${year}-01-01`, name: 'Naujieji metai' },
         { date: `${year}-02-16`, name: 'Valstybės atkūrimo diena' },
         { date: `${year}-03-11`, name: 'Nepriklausomybės atkūrimo diena' },
         { date: `${year}-05-01`, name: 'Tarptautinė darbo diena' },
-        { date: `${year}-06-24`, name: 'Joninės (Rasos)' },
+        { date: `${year}-06-24`, name: 'Joninės' },
         { date: `${year}-07-06`, name: 'Karaliaus Mindaugo karūnavimo diena' },
         { date: `${year}-08-15`, name: 'Žolinė' },
         { date: `${year}-11-01`, name: 'Visų šventųjų diena' },
@@ -100,131 +74,38 @@
         { date: `${year}-12-26`, name: 'Kalėdos (2 d.)' },
       ].map(h => ({ date: parseISO(h.date), name: h.name }));
 
-      const easterSunday = getEasterDate(year);
-      const easterMonday = addDays(easterSunday, 1);
-
+      const easter = getEasterDate(year);
+      const fixedDates = [...fixed, 
+        { date: easter, name: 'Velykos' },
+        { date: addDays(easter, 1), name: 'Velykų antroji diena' }
+      ];
+      
       const mayFirst = new Date(year, 4, 1);
-      const dayOfWeekMay1 = getDay(mayFirst);
-      const mothersDay = addDays(mayFirst, dayOfWeekMay1 === 0 ? 0 : 7 - dayOfWeekMay1);
-
+      const mothersDay = addDays(mayFirst, (7 - getDay(mayFirst)) % 7);
       const juneFirst = new Date(year, 5, 1);
-      const dayOfWeekJun1 = getDay(juneFirst);
-      const fathersDay = addDays(juneFirst, dayOfWeekJun1 === 0 ? 0 : 7 - dayOfWeekJun1);
+      const fathersDay = addDays(juneFirst, (7 - getDay(juneFirst)) % 7);
 
-      return [
-        ...fixedHolidays,
-        { date: easterSunday, name: 'Velykos' },
-        { date: easterMonday, name: 'Velykų antroji diena' },
+      return [...fixedDates, 
         { date: mothersDay, name: 'Motinos diena' },
         { date: fathersDay, name: 'Tėvo diena' }
       ];
     };
 
-    const getLithuanianHolidays = (year) => {
-      return getLithuanianHolidaysData(year).map(h => h.date);
-    };
-
     const isWorkingDay = (date) => {
       if (isWeekend(date)) return false;
-      const year = date.getFullYear();
-      const holidays = getLithuanianHolidays(year);
-      const isHoliday = holidays.some(h => isSameDay(h, date));
-      return !isHoliday;
+      const holidays = getLithuanianHolidaysData(date.getFullYear());
+      return !holidays.some(h => isSameDay(h.date, date));
     };
 
-    const calculateWorkingDays = (startStr, endStr) => {
-      const start = parseISO(startStr);
-      const end = parseISO(endStr);
-      if (start > end) return 0;
-      const days = eachDayOfInterval({ start, end });
+    const calculateWorkingDays = (start, end) => {
+      if (!start || !end) return 0;
+      const days = eachDayOfInterval({ start: parseISO(start), end: parseISO(end) });
       return days.filter(isWorkingDay).length;
     };
 
     const formatDateLT = (dateStr) => {
-      return format(parseISO(dateStr), 'yyyy-MM-dd', { locale: lt });
-    };
-
-    // --- HOOKS ---
-
-    const useCalculation = (balances, requests) => {
-      return useMemo(() => {
-        const sortedBalances = [...balances].sort((a, b) => 
-          new Date(a.periodStart).getTime() - new Date(b.periodStart).getTime()
-        );
-
-        const sortedRequests = [...requests].sort((a, b) => 
-          new Date(a.startDate).getTime() - new Date(b.startDate).getTime()
-        );
-
-        const balanceState = sortedBalances.map(b => ({
-          ...b,
-          remaining: b.totalDays
-        }));
-
-        const logs = [];
-        let totalUsed = 0;
-        let unpaidDaysTotal = 0;
-
-        for (const request of sortedRequests) {
-          let daysNeeded = calculateWorkingDays(request.startDate, request.endDate);
-          
-          for (const balance of balanceState) {
-            if (daysNeeded <= 0) break;
-            if (balance.remaining <= 0) continue;
-
-            if (balance.type !== request.type) {
-              continue;
-            }
-
-            const deduct = Math.min(daysNeeded, balance.remaining);
-            balance.remaining -= deduct;
-            daysNeeded -= deduct;
-            totalUsed += deduct;
-
-            logs.push({
-              requestId: request.id,
-              requestType: request.type,
-              balanceId: balance.id,
-              daysDeducted: deduct,
-              requestPeriod: { start: request.startDate, end: request.endDate },
-              balancePeriod: { start: balance.periodStart, end: balance.periodEnd },
-              balanceType: balance.type
-            });
-          }
-
-          if (daysNeeded > 0) {
-            unpaidDaysTotal += daysNeeded;
-            logs.push({
-              requestId: request.id,
-              requestType: request.type,
-              balanceId: 'unpaid',
-              daysDeducted: daysNeeded,
-              requestPeriod: { start: request.startDate, end: request.endDate },
-              balancePeriod: { start: 'N/A', end: 'N/A' },
-              balanceType: request.type === 'Nemokamos' ? 'Nemokamos' : 'Trūkumas'
-            });
-          }
-        }
-
-        const balanceSummaries = balanceState.map(b => ({
-          balanceId: b.id,
-          originalTotal: b.totalDays,
-          remaining: b.remaining,
-          periodStart: b.periodStart,
-          periodEnd: b.periodEnd,
-          type: b.type
-        }));
-
-        const totalRemaining = balanceSummaries.reduce((acc, cur) => acc + cur.remaining, 0);
-
-        return {
-          logs,
-          balanceSummaries,
-          totalUsed,
-          totalRemaining,
-          unpaidDays: unpaidDaysTotal
-        };
-      }, [balances, requests]);
+      if (!dateStr) return '';
+      return format(parseISO(dateStr), 'yyyy.MM.dd', { locale: lt });
     };
 
     // --- COMPONENTS ---
@@ -238,20 +119,20 @@
         if (isOpen) {
           const s = initialStartDate ? parseISO(initialStartDate) : null;
           const e = initialEndDate ? parseISO(initialEndDate) : null;
-          if (s) {
-            setTempStart(s);
-            setViewDate(s);
-          } else {
-            setTempStart(null);
-            setViewDate(new Date());
-          }
-          if (e) setTempEnd(e);
-          else setTempEnd(null);
+          setTempStart(s);
+          setTempEnd(e);
+          if (s) setViewDate(s);
         }
       }, [isOpen, initialStartDate, initialEndDate]);
 
-      const handlePrevMonth = () => setViewDate(subMonths(viewDate, 1));
-      const handleNextMonth = () => setViewDate(addMonths(viewDate, 1));
+      if (!isOpen) return null;
+
+      const monthStart = startOfMonth(viewDate);
+      const monthEnd = endOfMonth(monthStart);
+      const calendarDays = eachDayOfInterval({
+        start: startOfWeek(monthStart, { locale: lt }),
+        end: endOfWeek(monthEnd, { locale: lt })
+      });
 
       const handleDateClick = (day) => {
         if (!tempStart || (tempStart && tempEnd)) {
@@ -267,93 +148,55 @@
         }
       };
 
-      const confirmSelection = () => {
-        if (tempStart) {
-            const s = format(tempStart, 'yyyy-MM-dd');
-            const e = tempEnd ? format(tempEnd, 'yyyy-MM-dd') : format(tempStart, 'yyyy-MM-dd');
-            onSelect(s, e);
-            onClose();
-        }
-      };
-
-      const calendarDays = useMemo(() => {
-        const monthStart = startOfMonth(viewDate);
-        const monthEnd = endOfMonth(monthStart);
-        const startDate = startOfWeek(monthStart, { locale: lt });
-        const endDate = endOfWeek(monthEnd, { locale: lt });
-        return eachDayOfInterval({ start: startDate, end: endDate });
-      }, [viewDate]);
-
-      const getDayClasses = (day) => {
-        const isCurrentMonth = day.getMonth() === viewDate.getMonth();
-        const holidays = getLithuanianHolidaysData(day.getFullYear());
-        const isHoliday = holidays.some(h => isSameDay(h.date, day));
-        const isWknd = isWeekend(day);
-        
-        let classes = "h-9 w-full flex items-center justify-center rounded-lg text-sm relative transition-colors ";
-        
-        const isStart = tempStart && isSameDay(day, tempStart);
-        const isEnd = tempEnd && isSameDay(day, tempEnd);
-        const isInRange = tempStart && tempEnd && isWithinInterval(day, { start: tempStart, end: tempEnd });
-
-        if (isStart || isEnd) {
-          classes += "bg-blue-600 text-white font-bold hover:bg-blue-700 z-10 ";
-        } else if (isInRange) {
-          classes += "bg-blue-100 text-blue-900 hover:bg-blue-200 ";
-        } else {
-          classes += "hover:bg-slate-100 cursor-pointer ";
-          if (!isCurrentMonth) classes += "text-slate-300 ";
-          else if (isHoliday) classes += "text-red-600 font-bold bg-red-50 ";
-          else if (isWknd) classes += "text-slate-500 ";
-          else classes += "text-slate-700 ";
-        }
-        return classes;
-      };
-
-      if (!isOpen) return null;
-
       return (
-        // CHANGED: Replaced items-center with items-start and added pt-20
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-start justify-center p-4 pt-20 animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden flex flex-col max-h-[90vh]">
-            <div className="bg-slate-50 border-b border-slate-100 p-4 flex items-center justify-between">
-                <h3 className="font-bold text-slate-800 text-lg capitalize">
-                    {format(viewDate, 'LLLL yyyy', { locale: lt })}
-                </h3>
-                <div className="flex items-center gap-1">
-                    <button type="button" onClick={handlePrevMonth} className="p-2 hover:bg-white rounded-lg text-slate-600 transition-colors border border-transparent hover:border-slate-200"><ChevronLeft size={20} /></button>
-                    <button type="button" onClick={handleNextMonth} className="p-2 hover:bg-white rounded-lg text-slate-600 transition-colors border border-transparent hover:border-slate-200"><ChevronRight size={20} /></button>
-                    <button type="button" onClick={onClose} className="p-2 hover:bg-red-50 rounded-lg text-slate-400 hover:text-red-500 transition-colors ml-2"><X size={20} /></button>
-                </div>
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-fade-in">
+            <div className="p-4 border-b flex justify-between items-center bg-slate-50">
+              <h3 className="font-bold text-slate-800 capitalize">{format(viewDate, 'LLLL yyyy', { locale: lt })}</h3>
+              <div className="flex gap-1">
+                <button onClick={() => setViewDate(subMonths(viewDate, 1))} className="p-2 hover:bg-white rounded-lg"><ChevronLeft size={20}/></button>
+                <button onClick={() => setViewDate(addMonths(viewDate, 1))} className="p-2 hover:bg-white rounded-lg"><ChevronRight size={20}/></button>
+                <button onClick={onClose} className="p-2 hover:bg-red-50 text-slate-400 hover:text-red-500 rounded-lg ml-2"><X size={20}/></button>
+              </div>
             </div>
-            <div className="p-4 overflow-y-auto">
-                <div className="grid grid-cols-7 gap-1 mb-2">
-                    {['Pr', 'An', 'Tr', 'Ke', 'Pe', 'Še', 'Se'].map((day, i) => (
-                        <div key={day} className={`text-center text-xs font-bold uppercase ${i >= 5 ? 'text-red-400' : 'text-slate-400'}`}>{day}</div>
-                    ))}
-                </div>
-                <div className="grid grid-cols-7 gap-1">
-                    {calendarDays.map((day) => (
-                        <button type="button" key={day.toISOString()} onClick={() => handleDateClick(day)} className={getDayClasses(day)}>
-                            {getDate(day)}
-                        </button>
-                    ))}
-                </div>
-                <div className="mt-4 flex items-center gap-2 text-xs text-slate-500 justify-center bg-slate-50 p-2 rounded-lg">
-                    <div className="w-3 h-3 bg-blue-600 rounded"></div> Pasirinkta
-                    <div className="w-3 h-3 bg-red-50 border border-red-100 rounded ml-2"></div> Šventė
-                    <div className="w-3 h-3 bg-slate-50 border border-slate-200 rounded ml-2"></div> Savaitgalis
-                </div>
+            <div className="p-4">
+              <div className="grid grid-cols-7 gap-1 mb-2 text-center text-[10px] font-bold text-slate-400 uppercase">
+                {['Pr', 'An', 'Tr', 'Ke', 'Pe', 'Še', 'Se'].map(d => <div key={d}>{d}</div>)}
+              </div>
+              <div className="grid grid-cols-7 gap-1">
+                {calendarDays.map(day => {
+                  const isCurrentMonth = day.getMonth() === viewDate.getMonth();
+                  const isStart = tempStart && isSameDay(day, tempStart);
+                  const isEnd = tempEnd && isSameDay(day, tempEnd);
+                  const inRange = tempStart && tempEnd && isWithinInterval(day, { start: tempStart, end: tempEnd });
+                  const holiday = getLithuanianHolidaysData(day.getFullYear()).find(h => isSameDay(h.date, day));
+                  
+                  return (
+                    <button 
+                      key={day.toISOString()}
+                      onClick={() => handleDateClick(day)}
+                      className={`h-10 rounded-lg text-sm transition-all flex flex-col items-center justify-center relative
+                        ${!isCurrentMonth ? 'text-slate-300' : ''}
+                        ${isStart || isEnd ? 'bg-indigo-600 text-white font-bold z-10' : inRange ? 'bg-indigo-50 text-indigo-700' : 'hover:bg-slate-100'}
+                        ${holiday && !isStart && !isEnd && !inRange ? 'text-red-500 font-bold' : ''}
+                      `}
+                    >
+                      {getDate(day)}
+                      {holiday && <div className="w-1 h-1 bg-red-400 rounded-full absolute bottom-1"></div>}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div className="p-4 border-t border-slate-100 flex justify-between items-center bg-slate-50">
-                <div className="text-sm text-slate-600">
-                    {tempStart ? (
-                        tempEnd ? <span className="font-medium text-blue-700">{format(tempStart, 'MM-dd')} — {format(tempEnd, 'MM-dd')}</span> : <span className="font-medium text-blue-700">{format(tempStart, 'MM-dd')}</span>
-                    ) : <span className="text-slate-400 italic">Nepasirinkta</span>}
-                </div>
-                <button type="button" onClick={confirmSelection} disabled={!tempStart} className="bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white px-6 py-2 rounded-lg font-semibold text-sm flex items-center gap-2 transition-all shadow-sm">
-                    <Check size={16} /> Pasirinkti
-                </button>
+            <div className="p-4 bg-slate-50 border-t flex justify-between items-center">
+              <div className="text-xs text-slate-500">
+                {tempStart ? (tempEnd ? `${format(tempStart, 'dd.MM.yyyy')} — ${format(tempEnd, 'dd.MM.yyyy')}` : format(tempStart, 'dd.MM.yyyy')) : 'Pasirinkite datas'}
+              </div>
+              <button 
+                onClick={() => { onSelect(format(tempStart, 'yyyy-MM-dd'), format(tempEnd || tempStart, 'yyyy-MM-dd')); onClose(); }}
+                disabled={!tempStart}
+                className="bg-indigo-600 text-white px-6 py-2 rounded-lg font-bold disabled:opacity-50"
+              >Gerai</button>
             </div>
           </div>
         </div>
@@ -362,81 +205,128 @@
 
     const BalanceForm = ({ balances, onAdd, onRemove }) => {
       const [type, setType] = useState('Kasmetinės');
+      const [customType, setCustomType] = useState('');
       const [start, setStart] = useState('');
       const [end, setEnd] = useState('');
       const [days, setDays] = useState('');
-      const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+      const [employmentStart, setEmploymentStart] = useState('');
+      const [isEmploymentCalendarOpen, setIsEmploymentCalendarOpen] = useState(false);
+      const [suggestedPeriods, setSuggestedPeriods] = useState([]);
 
-      const handleSubmit = (e) => {
-        e.preventDefault();
-        if (!type || !start || !end || !days) return;
-        const newBalance = {
-          id: crypto.randomUUID(),
-          type,
-          periodStart: start,
-          periodEnd: end,
-          totalDays: parseFloat(days),
-        };
-        onAdd(newBalance);
-        setStart(''); setEnd(''); setDays('');
-      };
-
-      const handleRemove = (id) => {
-        if (window.confirm('Ar tikrai norite pašalinti šį atostogų likutį?')) {
-          onRemove(id);
+      const generatePeriods = (startDateStr) => {
+        if (!startDateStr) return;
+        const hireDate = new Date(startDateStr);
+        const today = new Date();
+        let pStart = new Date(hireDate);
+        const allPeriods = [];
+        let iterations = 0;
+        while (pStart <= today && iterations < 100) {
+          const pEnd = new Date(pStart);
+          pEnd.setFullYear(pEnd.getFullYear() + 1);
+          pEnd.setDate(pEnd.getDate() - 1);
+          allPeriods.push({
+            start: pStart.toISOString().split('T')[0],
+            end: pEnd.toISOString().split('T')[0]
+          });
+          pStart = new Date(pEnd);
+          pStart.setDate(pStart.getDate() + 1);
+          iterations++;
+        }
+        const lastThree = allPeriods.slice(-3).reverse();
+        setSuggestedPeriods(lastThree);
+        if (lastThree.length > 0) {
+          setStart(lastThree[0].start);
+          setEnd(lastThree[0].end);
         }
       };
 
-      const getBadgeColor = (typeStr) => {
-        const lower = typeStr.toLowerCase();
-        if (lower.includes('kasmet')) return 'bg-green-100 text-green-700 border-green-200';
-        if (lower.includes('papild')) return 'bg-purple-100 text-purple-700 border-purple-200';
-        if (lower.includes('nemokam')) return 'bg-yellow-100 text-yellow-700 border-yellow-200';
-        return 'bg-slate-100 text-slate-700 border-slate-200';
+      useEffect(() => {
+        if (employmentStart) generatePeriods(employmentStart);
+      }, [employmentStart]);
+
+      const submit = (e) => {
+        e.preventDefault();
+        const finalType = type === 'Kita' ? (customType || 'Kita') : type;
+        onAdd({ id: crypto.randomUUID(), type: finalType, periodStart: start, periodEnd: end, totalDays: parseFloat(days) });
+        setStart(''); setEnd(''); setDays(''); setCustomType('');
       };
 
-      const sortedBalances = [...balances].sort((a, b) => a.periodStart.localeCompare(b.periodStart));
-
       return (
-        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-          <h2 className="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">1. Sukauptos atostogos</h2>
-          <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6 items-end">
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-semibold text-slate-500 uppercase">Tipas</label>
-              <select value={type} onChange={(e) => setType(e.target.value)} className="border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none bg-white h-[42px] text-sm" required>
-                <option value="Kasmetinės">Kasmetinės</option>
-                <option value="Papildomos">Papildomos</option>
-                <option value="Nemokamos">Nemokamos</option>
-                <option value="Kalendorinės">Kalendorinės</option>
-                <option value="Kita">Kita</option>
-              </select>
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+          <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-slate-800"><Plus size={20} className="text-indigo-600"/> 1. Sukauptos atostogos</h2>
+          
+          {/* Employment Start Helper */}
+          <div className="mb-6 p-4 bg-blue-50 rounded-xl border border-blue-100">
+            <label className="text-[10px] font-bold text-blue-700 uppercase block mb-2">Pagalbininkas: Įsidarbinimo data</label>
+            <div className="relative mb-3">
+              <input 
+                type="text" 
+                value={employmentStart ? formatDateLT(employmentStart) : ''}
+                readOnly
+                onClick={() => setIsEmploymentCalendarOpen(true)}
+                className="w-full border border-blue-200 rounded-lg p-2 pl-9 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white h-[40px] cursor-pointer"
+                placeholder="YYYY.MM.DD"
+              />
+              <CalendarIcon className="absolute left-2.5 top-1/2 -translate-y-1/2 text-blue-400" size={16} />
             </div>
-            <div className="flex flex-col gap-1 md:col-span-2">
-               <label className="text-xs font-semibold text-slate-500 uppercase truncate">Laikotarpis (Nuo — Iki)</label>
-              <div className="relative">
-                <input type="text" value={start && end ? `${start} — ${end}` : ''} readOnly onClick={() => setIsCalendarOpen(true)} className="w-full border border-slate-300 rounded-lg p-2 pl-9 focus:ring-2 focus:ring-blue-500 outline-none text-sm h-[42px] cursor-pointer bg-white" placeholder="Pasirinkite laikotarpį..." required />
-                <CalendarIcon className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+            <CalendarModal 
+              isOpen={isEmploymentCalendarOpen}
+              onClose={() => setIsEmploymentCalendarOpen(false)}
+              onSelect={(s) => { setEmploymentStart(s); setIsEmploymentCalendarOpen(false); }}
+              initialStartDate={employmentStart}
+              initialEndDate={employmentStart}
+            />
+            {suggestedPeriods.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {suggestedPeriods.map((p, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => { setStart(p.start); setEnd(p.end); }}
+                    className={`text-[10px] px-2 py-1 rounded border transition-all ${start === p.start ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-blue-600 border-blue-200 hover:border-blue-400'}`}
+                  >
+                    {formatDateLT(p.start)} — {formatDateLT(p.end)}
+                  </button>
+                ))}
               </div>
+            )}
+            <p className="text-[10px] text-blue-600 mt-2 italic">* Įveskite įsidarbinimo datą, kad sistema pasiūlytų paskutinius 3 darbo metus.</p>
+          </div>
+
+          <form onSubmit={submit} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end mb-6">
+            <div className="md:col-span-1">
+              <label className="text-[10px] font-bold text-slate-400 uppercase mb-1 block">Tipas</label>
+              <select value={type} onChange={e => setType(e.target.value)} className="w-full border border-slate-200 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+                <option>Kasmetinės</option>
+                <option>Papildomos</option>
+                <option>Kita</option>
+              </select>
+              {type === 'Kita' && <input value={customType} onChange={e => setCustomType(e.target.value)} placeholder="Įrašykite..." className="mt-2 w-full border border-slate-200 rounded-lg p-2.5 text-sm" required/>}
             </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-semibold text-slate-500 uppercase">Likutis (d.d.)</label>
-              <input type="number" step="0.01" value={days} onChange={e => setDays(e.target.value)} className="border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none h-[42px] text-sm" placeholder="0" required />
+            <div className="md:col-span-1">
+              <label className="text-[10px] font-bold text-slate-400 uppercase mb-1 block">Laikotarpis</label>
+              <button type="button" onClick={() => setIsCalendarOpen(true)} className="w-full border border-slate-200 rounded-lg p-2.5 text-sm text-left truncate bg-white">
+                {start && end ? `${formatDateLT(start)} — ${formatDateLT(end)}` : 'Pasirinkti...'}
+              </button>
             </div>
-            <button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg flex items-center justify-center gap-2 transition-colors h-[42px] text-sm"><Plus size={18} /> Pridėti</button>
+            <div className="md:col-span-1">
+              <label className="text-[10px] font-bold text-slate-400 uppercase mb-1 block">Dienos</label>
+              <input type="number" step="0.01" value={days} onChange={e => setDays(e.target.value)} className="w-full border border-slate-200 rounded-lg p-2.5 text-sm" placeholder="0" required />
+            </div>
+            <button className="bg-indigo-600 text-white py-2.5 rounded-lg font-bold hover:bg-indigo-700 transition-all">Pridėti</button>
           </form>
           <CalendarModal isOpen={isCalendarOpen} onClose={() => setIsCalendarOpen(false)} onSelect={(s, e) => { setStart(s); setEnd(e); }} initialStartDate={start} initialEndDate={end} />
-          <div className="space-y-3">
-            {sortedBalances.length === 0 && <p className="text-slate-400 text-sm italic text-center py-4">Nėra įvestų atostogų likučių.</p>}
-            {sortedBalances.map((balance) => (
-              <div key={balance.id} className="flex flex-col sm:flex-row sm:items-center justify-between bg-slate-50 p-3 rounded-lg border border-slate-100 group gap-3">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6 w-full">
-                  <span className={`text-sm font-bold px-3 py-1 rounded border whitespace-nowrap ${getBadgeColor(balance.type)}`}>{balance.type}</span>
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-6 text-slate-600 text-sm w-full">
-                    <span className="whitespace-nowrap">Laikotarpis: <span className="font-medium text-slate-800">{formatDateLT(balance.periodStart)} — {formatDateLT(balance.periodEnd)}</span></span>
-                    <span className="whitespace-nowrap">Likutis: <span className="font-bold text-slate-900">{balance.totalDays} d.d.</span></span>
-                  </div>
+          <div className="space-y-2">
+            {balances.map(b => (
+              <div key={b.id} className="flex justify-between items-center p-3 bg-slate-50 rounded-xl border border-slate-100 group">
+                <div>
+                  <p className="text-sm font-bold text-slate-700">{b.type}</p>
+                  <p className="text-[10px] text-slate-400">{formatDateLT(b.periodStart)} — {formatDateLT(b.periodEnd)}</p>
                 </div>
-                <button onClick={() => handleRemove(balance.id)} className="text-slate-400 hover:text-red-500 transition-colors p-2 hover:bg-red-50 rounded-lg self-end sm:self-center"><Trash2 size={18} /></button>
+                <div className="flex items-center gap-4">
+                  <span className="font-bold text-indigo-600">{b.totalDays} d.d.</span>
+                  <button onClick={() => onRemove(b.id)} className="text-slate-300 hover:text-red-500 transition-colors"><Trash2 size={18}/></button>
+                </div>
               </div>
             ))}
           </div>
@@ -446,390 +336,259 @@
 
     const VacationInput = ({ requests, onAdd, onRemove }) => {
       const [type, setType] = useState('Kasmetinės');
+      const [customType, setCustomType] = useState('');
       const [start, setStart] = useState('');
       const [end, setEnd] = useState('');
-      const [error, setError] = useState(null);
+      const [reminderDate, setReminderDate] = useState('');
       const [isCalendarOpen, setIsCalendarOpen] = useState(false);
-      const [pendingRequest, setPendingRequest] = useState(null);
+      const [error, setError] = useState(null);
 
-      const checkForOverlap = (startDate, endDate) => {
-        const newStart = parseISO(startDate);
-        const newEnd = parseISO(endDate);
-        return requests.some(req => {
-          const existingStart = parseISO(req.startDate);
-          const existingEnd = parseISO(req.endDate);
-          return areIntervalsOverlapping({ start: existingStart, end: existingEnd }, { start: newStart, end: newEnd }, { inclusive: true });
-        });
-      };
-
-      const handleSubmit = (e) => {
+      const submit = (e) => {
         e.preventDefault();
         setError(null);
-        if (!start || !end || !type) { setError('Užpildykite visus laukus.'); return; }
-        const startDateObj = parseISO(start);
-        const endDateObj = parseISO(end);
-        if (startDateObj > endDateObj) { setError('Pradžios data negali būti vėlesnė už pabaigos datą.'); return; }
-        if (!isWorkingDay(startDateObj)) { setError('Atostogų pradžia negali būti savaitgalį ar šventinę dieną.'); return; }
-        if (!isWorkingDay(endDateObj)) { setError('Atostogų pabaiga negali būti savaitgalį ar šventinę dieną.'); return; }
-        if (checkForOverlap(start, end)) { setError('Šiuo laikotarpiu jau suplanuotos atostogos.'); return; }
+        if (!start || !end) { setError('Pasirinkite datas'); return; }
+        if (parseISO(start) > parseISO(end)) { setError('Pradžia vėlesnė už pabaigą'); return; }
         
-        setPendingRequest({ id: crypto.randomUUID(), type, startDate: start, endDate: end });
-      };
-
-      const confirmAdd = () => {
-        if (pendingRequest) {
-            onAdd(pendingRequest);
-            setPendingRequest(null);
-            setStart(''); setEnd('');
-        }
-      };
-
-      const cancelAdd = () => {
-        setPendingRequest(null);
+        const finalType = type === 'Kita' ? (customType || 'Kita') : type;
+        onAdd({ id: crypto.randomUUID(), type: finalType, startDate: start, endDate: end, reminderDate: reminderDate || undefined });
+        setStart(''); setEnd(''); setReminderDate(''); setCustomType('');
       };
 
       const addToGoogleCalendar = (req) => {
-        const startDate = parseISO(req.startDate);
-        const endDate = parseISO(req.endDate);
-        const endExclusive = addDays(endDate, 1);
-        
-        const title = encodeURIComponent(`Atostogos: ${req.type}`);
-        const details = encodeURIComponent('Suskaičiuota su Atostogų skaičiuokle.');
-        const dates = `${format(startDate, 'yyyyMMdd')}/${format(endExclusive, 'yyyyMMdd')}`;
-        
-        const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${dates}&details=${details}`;
+        const workDays = calculateWorkingDays(req.startDate, req.endDate);
+        const title = encodeURIComponent(`Atostogos: ${req.type} (${workDays} d.d.)`);
+        const description = encodeURIComponent(`Atostogų tipas: ${req.type}\nLaikotarpis: ${req.startDate} — ${req.endDate}\nDarbo dienų: ${workDays}\n\nSuskaičiuota su Atostogų skaičiuokle.`);
+        const dates = `${format(parseISO(req.startDate), 'yyyyMMdd')}/${format(addDays(parseISO(req.endDate), 1), 'yyyyMMdd')}`;
+        const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${dates}&details=${description}`;
         window.open(url, '_blank');
       };
 
-      const openGmailSettings = () => {
-        window.open('https://mail.google.com/mail/u/0/#settings/general', '_blank');
-      };
-
-      const handleDateSelect = (s, e) => {
-        setStart(s);
-        setEnd(e);
-      };
-
-      const openCalendar = () => {
-        setError(null);
-        setIsCalendarOpen(true);
-      };
-
-      const handleRemove = (id) => {
-        if (window.confirm('Ar tikrai norite pašalinti šį prašymą?')) {
-          onRemove(id);
-        }
-      };
-
-      const sortedRequests = [...requests].sort((a, b) => a.startDate.localeCompare(b.startDate));
-
-      const upcomingRequest = sortedRequests.find(req => {
-        const diff = differenceInCalendarDays(parseISO(req.startDate), new Date());
-        return diff >= 0 && diff <= 3;
-      });
-
       return (
-        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 h-full flex flex-col relative">
-          <h2 className="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">2. Planuojamos atostogos</h2>
-          
-          {upcomingRequest && (
-            <div className="mb-6 p-3 bg-amber-50 border border-amber-200 rounded-lg flex flex-col gap-2 animate-in fade-in slide-in-from-top-2">
-                <div className="flex items-start gap-2">
-                    <Bell className="text-amber-600 flex-shrink-0 mt-0.5" size={18} />
-                    <div>
-                        <p className="text-sm font-bold text-amber-900">Artėja atostogos!</p>
-                        <p className="text-xs text-amber-700 mt-0.5">
-                            Nuo <span className="font-medium">{formatDateLT(upcomingRequest.startDate)}</span>. Nepamirškite nustatyti el. pašto atsakiklio.
-                        </p>
-                    </div>
-                </div>
-                <button 
-                    onClick={openGmailSettings}
-                    className="text-xs bg-white border border-amber-200 hover:bg-amber-100 text-amber-800 py-1.5 px-3 rounded-md flex items-center justify-center gap-2 transition-colors font-medium self-start ml-6"
-                >
-                    <Mail size={14} />
-                    Nustatyti Gmail atsakiklį
-                </button>
-            </div>
-          )}
-
-          {error && <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 text-red-700 text-sm"><AlertCircle size={16} />{error}</div>}
-          
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4 mb-6">
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-semibold text-slate-500 uppercase">Tipas</label>
-              <select value={type} onChange={(e) => setType(e.target.value)} className="border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none bg-white text-sm h-[42px]" required>
-                <option value="Kasmetinės">Kasmetinės</option>
-                <option value="Papildomos">Papildomos</option>
-                <option value="Nemokamos">Nemokamos</option>
-                <option value="Tėvystės">Tėvystės</option>
-                <option value="Kita">Kita</option>
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm h-full">
+          <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-slate-800"><CalendarDays size={20} className="text-indigo-600"/> 2. Planuojamos atostogos</h2>
+          {error && <div className="mb-4 p-3 bg-red-50 border border-red-100 rounded-lg text-red-600 text-xs flex items-center gap-2"><AlertCircle size={14}/>{error}</div>}
+          <form onSubmit={submit} className="space-y-4 mb-6">
+            <div>
+              <label className="text-[10px] font-bold text-slate-400 uppercase mb-1 block">Tipas</label>
+              <select value={type} onChange={e => setType(e.target.value)} className="w-full border border-slate-200 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+                <option>Kasmetinės</option>
+                <option>Papildomos</option>
+                <option>Nemokamos</option>
+                <option>Kita</option>
               </select>
+              {type === 'Kita' && <input value={customType} onChange={e => setCustomType(e.target.value)} placeholder="Įrašykite tipą..." className="mt-2 w-full border border-slate-200 rounded-lg p-2.5 text-sm" required/>}
             </div>
-            <div className="grid grid-cols-2 gap-4">
-                <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-slate-500 uppercase truncate">Nuo</label>
-                <div className="relative">
-                    <input type="text" value={start} readOnly onClick={openCalendar} className="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none text-sm h-[42px] cursor-pointer bg-white" placeholder="YYYY-MM-DD" required />
-                </div>
-                </div>
-                <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-slate-500 uppercase truncate">Iki</label>
-                <div className="relative">
-                    <input type="text" value={end} readOnly onClick={openCalendar} className="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none text-sm h-[42px] cursor-pointer bg-white" placeholder="YYYY-MM-DD" required />
-                </div>
-                </div>
+             <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[10px] font-bold text-slate-400 uppercase mb-1 block">Nuo</label>
+                <button type="button" onClick={() => setIsCalendarOpen(true)} className="w-full border border-slate-200 rounded-lg p-2.5 text-sm text-left bg-white">{start ? formatDateLT(start) : 'YYYY.MM.DD'}</button>
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-400 uppercase mb-1 block">Iki</label>
+                <button type="button" onClick={() => setIsCalendarOpen(true)} className="w-full border border-slate-200 rounded-lg p-2.5 text-sm text-left bg-white">{end ? formatDateLT(end) : 'YYYY.MM.DD'}</button>
+              </div>
             </div>
-            <button type="button" onClick={openCalendar} className="text-blue-600 bg-blue-50 hover:bg-blue-100 font-medium py-2 px-4 rounded-lg flex items-center justify-center gap-2 transition-colors text-sm border border-blue-200 border-dashed"><CalendarIcon size={16} /> Pasirinkti kalendoriuje</button>
-            <button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-lg flex items-center justify-center gap-2 transition-colors w-full h-[42px] text-sm mt-2"><Plus size={18} /> Pridėti prašymą</button>
+            <button className="w-full bg-indigo-600 text-white py-3 rounded-xl font-bold hover:bg-indigo-700 transition-all flex items-center justify-center gap-2"><Plus size={18}/> Pridėti prašymą</button>
           </form>
-          <div className="space-y-3 flex-grow">
-            {sortedRequests.length === 0 && <p className="text-slate-400 text-sm italic text-center py-4">Nėra įvestų prašymų.</p>}
-            {sortedRequests.map((req) => {
-              const workDays = calculateWorkingDays(req.startDate, req.endDate);
-              return (
-                <div key={req.id} className="bg-slate-50 p-3 rounded-lg border border-slate-100 group hover:border-slate-200 transition-colors">
-                  <div className="flex items-start justify-between mb-2">
-                    <div className="flex flex-col">
-                        <span className="text-xs font-bold text-slate-500 uppercase mb-0.5">{req.type}</span>
-                        <div className="flex items-center gap-2 text-slate-800 font-medium text-sm"><CalendarIcon size={14} className="text-indigo-500" />{formatDateLT(req.startDate)} — {formatDateLT(req.endDate)}</div>
-                        <span className="text-xs text-slate-500 mt-1">Reikės: <span className="font-bold text-indigo-600">{workDays} d.d.</span></span>
-                    </div>
-                    <button onClick={() => handleRemove(req.id)} className="text-slate-400 hover:text-red-500 transition-colors p-1.5 hover:bg-red-50 rounded-lg -mt-1 -mr-1"><Trash2 size={16} /></button>
-                  </div>
-                  <div className="flex gap-2 mt-2 pt-2 border-t border-slate-200/60">
-                     <button 
-                        onClick={() => addToGoogleCalendar(req)}
-                        className="flex-1 text-xs bg-white border border-slate-200 hover:bg-blue-50 hover:border-blue-200 text-slate-600 hover:text-blue-700 py-1.5 px-2 rounded-md flex items-center justify-center gap-1.5 transition-all"
-                        title="Eksportuoti į Google Kalendorių"
-                     >
-                        <CalendarPlus size={14} />
-                        <span className="hidden sm:inline">Kalendorius</span>
-                        <span className="sm:hidden">GCal</span>
-                     </button>
-                     <button 
-                        onClick={openGmailSettings}
-                        className="flex-1 text-xs bg-white border border-slate-200 hover:bg-orange-50 hover:border-orange-200 text-slate-600 hover:text-orange-700 py-1.5 px-2 rounded-md flex items-center justify-center gap-1.5 transition-all"
-                        title="Nustatyti Gmail atsakiklį"
-                     >
-                        <Mail size={14} />
-                        <span className="hidden sm:inline">Gmail OOO</span>
-                        <span className="sm:hidden">OOO</span>
-                     </button>
+          <CalendarModal isOpen={isCalendarOpen} onClose={() => setIsCalendarOpen(false)} onSelect={(s, e) => { setStart(s); setEnd(e); }} initialStartDate={start} initialEndDate={end} />
+          <div className="space-y-3">
+            {requests.map(r => (
+              <div key={r.id} className="p-4 bg-slate-50 rounded-xl border border-slate-100 relative group">
+                <button onClick={() => onRemove(r.id)} className="absolute top-2 right-2 text-slate-300 hover:text-red-500"><Trash2 size={16}/></button>
+                <p className="text-[10px] font-bold text-slate-400 uppercase">{r.type}</p>
+                <p className="text-sm font-bold text-slate-800">{formatDateLT(r.startDate)} — {formatDateLT(r.endDate)}</p>
+                <div className="flex justify-between items-center mt-2">
+                  <span className="text-xs text-indigo-600 font-bold">{calculateWorkingDays(r.startDate, r.endDate)} d.d.</span>
+                  <div className="flex gap-2">
+                    <button onClick={() => addToGoogleCalendar(r)} className="text-[10px] bg-white border border-slate-200 px-2 py-1 rounded hover:bg-indigo-50 text-slate-500 flex items-center gap-1"><CalendarPlus size={12}/> GCal</button>
                   </div>
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </div>
-          <CalendarModal isOpen={isCalendarOpen} onClose={() => setIsCalendarOpen(false)} onSelect={handleDateSelect} initialStartDate={start} initialEndDate={end} />
-          {pendingRequest && (
-            <div className="absolute inset-0 bg-white/90 backdrop-blur-[2px] z-10 flex items-center justify-center p-4 rounded-xl animate-in fade-in duration-200">
-                <div className="bg-white shadow-xl border border-slate-200 rounded-xl p-6 w-full max-w-xs relative">
-                    <button onClick={cancelAdd} className="absolute top-2 right-2 text-slate-400 hover:text-slate-600"><X size={20} /></button>
-                    <h3 className="text-lg font-bold text-slate-800 mb-4 text-center">Patvirtinti prašymą</h3>
-                    <div className="space-y-3 mb-6">
-                        <div className="flex justify-between items-center border-b border-slate-50 pb-2"><span className="text-sm text-slate-500">Tipas:</span><span className="text-sm font-bold text-slate-800">{pendingRequest.type}</span></div>
-                        <div className="flex flex-col border-b border-slate-50 pb-2"><span className="text-sm text-slate-500 mb-1">Laikotarpis:</span><span className="text-sm font-medium text-slate-800">{formatDateLT(pendingRequest.startDate)} — {formatDateLT(pendingRequest.endDate)}</span></div>
-                        <div className="flex justify-between items-center pt-1"><span className="text-sm text-slate-500">Reikės dienų:</span><span className="text-lg font-bold text-indigo-600">{calculateWorkingDays(pendingRequest.startDate, pendingRequest.endDate)} d.d.</span></div>
-                    </div>
-                    <div className="flex gap-3">
-                        <button onClick={cancelAdd} className="flex-1 py-2 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium text-sm transition-colors">Atšaukti</button>
-                        <button onClick={confirmAdd} className="flex-1 py-2 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium text-sm flex items-center justify-center gap-2 transition-colors shadow-sm"><Check size={16} /> Patvirtinti</button>
-                    </div>
-                </div>
-            </div>
-          )}
         </div>
       );
     };
 
     const ResultSummary = ({ result }) => {
-      const handleExport = () => {
-        let content = `ATOSTOGŲ SKAIČIAVIMO ATASKAITA\nSugeneruota: ${new Date().toLocaleString('lt-LT')}\n\n--- LIKUČIAI PO ATOSTOGŲ ---\n`;
-        result.balanceSummaries.forEach(b => { content += `[${b.type}] ${b.periodStart} - ${b.periodEnd}: Liko ${b.remaining.toFixed(2)} iš ${b.originalTotal.toFixed(2)}\n`; });
-        content += `VISO LIKO: ${result.totalRemaining.toFixed(2)} d.d.\n\n--- PANAUDOJIMO DETALĖS ---\n`;
-        result.logs.forEach(log => {
-          if (log.balanceId === 'unpaid') content += `! TRŪKUMAS: Prašymui (${log.requestType}) ${log.requestPeriod.start}-${log.requestPeriod.end} pritrūko ${log.daysDeducted} d.d.\n`;
-          else content += `Prašymas (${log.requestType}) ${log.requestPeriod.start} - ${log.requestPeriod.end} nurašė ${log.daysDeducted} d. iš periodo ${log.balancePeriod.start} - ${log.balancePeriod.end} (${log.balanceType})\n`;
-        });
-        const element = document.createElement("a");
-        const file = new Blob([content], {type: 'text/plain'});
-        element.href = URL.createObjectURL(file);
-        element.download = "atostogu_ataskaita.txt";
-        document.body.appendChild(element);
-        element.click();
-        document.body.removeChild(element);
-      };
-
+      const nemokamosExcess = result.nemokamosExcessDays || 0;
+      const generalShortfall = result.unpaidDays - nemokamosExcess;
       return (
-        <div className="bg-white p-6 rounded-xl shadow-lg border border-indigo-100">
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2">3. Rezultatai</h2>
-            <button onClick={handleExport} className="text-sm bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 px-3 rounded-lg flex items-center gap-2 transition-colors font-medium"><Download size={16} /> Atsisiųsti .txt</button>
-          </div>
-          {result.unpaidDays > 0 && (
-            <div className="bg-red-50 border-2 border-red-500 p-6 mb-8 rounded-xl shadow-md flex flex-col sm:flex-row items-start gap-4">
-                <div className="bg-red-100 p-3 rounded-full text-red-600 flex-shrink-0"><AlertTriangle size={32} /></div>
-                <div className="flex-1">
-                    <h3 className="text-xl font-bold text-red-800 mb-2">Dėmesio: Atostogų likučio nepakanka!</h3>
-                    <div className="inline-flex items-center gap-2 bg-red-100 text-red-800 px-4 py-2 rounded-lg border border-red-200"><span className="font-medium">Trūkumas:</span><span className="text-xl font-extrabold text-red-600">{result.unpaidDays.toFixed(2)} d.d.</span></div>
+        <div className="bg-indigo-900 p-8 rounded-3xl text-white shadow-xl">
+          <h2 className="text-xl font-bold mb-6 flex items-center gap-2"><CheckCircle2 size={24}/> 3. Rezultatai</h2>
+          
+          {/* Alert Banners */}
+          <div className="space-y-4 mb-8">
+            {generalShortfall > 0 && (
+              <div className="bg-red-500/20 border-2 border-red-500 p-6 rounded-2xl backdrop-blur-sm animate-pulse">
+                <div className="flex items-start gap-4">
+                  <AlertTriangle className="text-red-400 shrink-0" size={32} />
+                  <div>
+                    <h3 className="text-lg font-bold text-white mb-1">Dėmesio: Atostogų likučio nepakanka!</h3>
+                    <p className="text-red-100 text-sm mb-3">Pagal įvestus duomenis, jums trūksta atostogų dienų.</p>
+                    <div className="inline-block bg-red-600 text-white px-4 py-1.5 rounded-lg font-bold">
+                      Trūkumas: {generalShortfall.toFixed(2)} d.d.
+                    </div>
+                  </div>
                 </div>
-            </div>
-          )}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-            <div className="bg-blue-50 p-4 rounded-lg border border-blue-100"><span className="text-sm text-blue-600 font-semibold uppercase tracking-wide">Panaudota</span><div className="text-3xl font-bold text-blue-900 mt-1">{result.totalUsed.toFixed(2)} d.d.</div></div>
-            <div className={`p-4 rounded-lg border ${result.unpaidDays > 0 ? 'bg-red-50 border-red-100' : 'bg-green-50 border-green-100'}`}>
-               {result.unpaidDays > 0 ? <><span className="text-sm text-red-600 font-semibold uppercase tracking-wide flex items-center gap-1"><AlertCircle size={14}/> Trūkumas</span><div className="text-3xl font-bold text-red-900 mt-1">{result.unpaidDays.toFixed(2)} d.d.</div></> : <><span className="text-sm text-green-600 font-semibold uppercase tracking-wide flex items-center gap-1"><CheckCircle2 size={14}/> Balansas OK</span><div className="text-sm text-green-800 mt-2 font-medium">Atostogų dienų užtenka</div></>}
-            </div>
-            <div className="bg-slate-100 p-4 rounded-lg border border-slate-200"><span className="text-sm text-slate-600 font-semibold uppercase tracking-wide">Likutis</span><div className="text-3xl font-bold text-slate-900 mt-1">{result.totalRemaining.toFixed(2)} d.d.</div></div>
+              </div>
+            )}
+            
+            {nemokamosExcess > 0 && (
+              <div className="bg-red-500/20 border-2 border-red-500 p-6 rounded-2xl backdrop-blur-sm animate-pulse">
+                <div className="flex items-start gap-4">
+                  <AlertCircle className="text-red-400 shrink-0" size={32} />
+                  <div>
+                    <h3 className="text-lg font-bold text-white mb-1">Dėmesio: Viršytas 14 d. nemokamų atostogų limitas!</h3>
+                    <p className="text-red-100 text-sm mb-3">Pagal Darbo kodeksą, per metus suteikiama iki 14 dienų, kurios įskaitomos į stažą. Viršijus šį limitą, perteklinės dienos neįskaitomos.</p>
+                    <div className="inline-block bg-red-600 text-white px-4 py-1.5 rounded-lg font-bold">
+                      Viršyta: {nemokamosExcess.toFixed(2)} d.d.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {result.expiredDays > 0 && (
+              <div className="bg-red-500/20 border-2 border-red-500 p-6 rounded-2xl backdrop-blur-sm animate-pulse">
+                <div className="flex items-start gap-4">
+                  <AlertTriangle className="text-red-400 shrink-0" size={32} />
+                  <div>
+                    <h3 className="text-lg font-bold text-white mb-1">Dėmesio: Yra anuliuotų atostogų dienų!</h3>
+                    <p className="text-red-100 text-sm mb-3">Kasmetinės atostogos anuliuojamos po 3 metų. Papildomos galioja tik einamaisiais metais.</p>
+                    <div className="inline-block bg-red-600 text-white px-4 py-1.5 rounded-lg font-bold">
+                      Anuliuota: {result.expiredDays.toFixed(2)} d.d.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
-          <div className="mb-8">
-            <h3 className="text-lg font-semibold text-slate-800 mb-3">Likučiai po atostogų</h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="bg-slate-50 text-slate-500 uppercase font-medium"><tr><th className="px-4 py-2 rounded-l-lg">Tipas</th><th className="px-4 py-2">Periodas</th><th className="px-4 py-2">Pradinis</th><th className="px-4 py-2 text-right rounded-r-lg">Liko</th></tr></thead>
-                <tbody className="divide-y divide-slate-100">{result.balanceSummaries.map(b => (<tr key={b.balanceId} className={b.remaining === 0 ? 'opacity-50' : ''}><td className="px-4 py-3 font-medium text-slate-700">{b.type}</td><td className="px-4 py-3 text-slate-600 whitespace-nowrap">{formatDateLT(b.periodStart)} — {formatDateLT(b.periodEnd)}</td><td className="px-4 py-3 text-slate-600">{b.originalTotal}</td><td className="px-4 py-3 text-right font-bold text-slate-800">{b.remaining.toFixed(2)}</td></tr>))}</tbody>
-              </table>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="bg-white/10 p-5 rounded-2xl backdrop-blur-sm border border-white/5">
+              <p className="text-indigo-200 text-[10px] font-bold uppercase mb-1">Panaudota</p>
+              <p className="text-3xl font-bold">{result.totalUsed.toFixed(2)} <span className="text-sm font-normal opacity-50">d.d.</span></p>
             </div>
+            <div className={`p-5 rounded-2xl backdrop-blur-sm border ${generalShortfall > 0 ? 'bg-red-500/20 border-red-500' : 'bg-white/10 border-white/5'}`}>
+              <p className={`${generalShortfall > 0 ? 'text-red-200' : 'text-indigo-200'} text-[10px] font-bold uppercase mb-1`}>
+                {generalShortfall > 0 ? 'Trūkumas' : 'Likutis'}
+              </p>
+              <p className="text-3xl font-bold">{generalShortfall > 0 ? generalShortfall.toFixed(2) : result.totalRemaining.toFixed(2)} <span className="text-sm font-normal opacity-50">d.d.</span></p>
+            </div>
+            {generalShortfall === 0 ? (
+              <div className="bg-indigo-500 p-5 rounded-2xl shadow-inner flex items-center justify-center">
+                <p className="text-sm font-bold text-center">Atostogų dienų užtenka ✓</p>
+              </div>
+            ) : null}
           </div>
         </div>
       );
     };
 
     const HolidayCalendar = () => {
-      const [year, setYear] = useState(new Date().getFullYear());
-      const holidays = useMemo(() => getLithuanianHolidaysData(year), [year]);
-      const months = useMemo(() => {
-        const yearStart = startOfYear(new Date(year, 0, 1));
-        return Array.from({ length: 12 }).map((_, i) => addMonths(yearStart, i));
-      }, [year]);
-
-      const getDayClass = (date) => {
-        const isHoliday = holidays.some(h => isSameDay(h.date, date));
-        const isWknd = isWeekend(date);
-        if (isHoliday) return 'bg-red-100 text-red-700 font-bold border-red-200 ring-1 ring-red-200';
-        if (isWknd) return 'bg-slate-50 text-slate-400';
-        return 'text-slate-700 hover:bg-blue-50';
-      };
-
+      const year = new Date().getFullYear();
+      const holidays = getLithuanianHolidaysData(year);
       return (
-        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-          <div className="flex flex-col sm:flex-row items-center justify-between mb-6 gap-4">
-            <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2"><CalendarDays className="text-blue-600" size={24} /> Šventinių dienų kalendorius</h2>
-            <div className="flex items-center bg-slate-100 rounded-lg p-1">
-              <button onClick={() => setYear(y => y - 1)} className="p-2 hover:bg-white hover:shadow-sm rounded-md transition-all text-slate-600"><ChevronLeft size={20} /></button>
-              <span className="px-4 font-bold text-slate-800 w-20 text-center select-none">{year}</span>
-              <button onClick={() => setYear(y => y + 1)} className="p-2 hover:bg-white hover:shadow-sm rounded-md transition-all text-slate-600"><ChevronRight size={20} /></button>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-4 mb-6 text-xs sm:text-sm px-1">
-            <div className="flex items-center gap-2"><div className="w-4 h-4 bg-red-100 border border-red-200 rounded ring-1 ring-red-200"></div> <span className="text-slate-600">Šventinė diena</span></div>
-            <div className="flex items-center gap-2"><div className="w-4 h-4 bg-slate-50 border border-slate-200 rounded"></div> <span className="text-slate-600">Savaitgalis</span></div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {months.map((monthDate) => {
-              const daysInMonth = eachDayOfInterval({ start: startOfMonth(monthDate), end: endOfMonth(monthDate) });
-              const startDay = getDay(startOfMonth(monthDate));
-              const padding = (startDay + 6) % 7; 
-              return (
-                <div key={monthDate.toString()} className="border border-slate-100 rounded-lg p-3">
-                  <h3 className="text-center font-bold text-slate-700 mb-2 capitalize border-b border-slate-100 pb-2">{format(monthDate, 'LLLL', { locale: lt })}</h3>
-                  <div className="grid grid-cols-7 gap-1 mb-1 text-center">
-                    {['Pr', 'An', 'Tr', 'Ke', 'Pe', 'Še', 'Se'].map((d, i) => (<span key={d} className={`text-[10px] font-semibold uppercase ${i >= 5 ? 'text-red-400' : 'text-slate-400'}`}>{d}</span>))}
-                  </div>
-                  <div className="grid grid-cols-7 gap-1 text-center">
-                    {Array.from({ length: padding }).map((_, i) => (<div key={`pad-${i}`} />))}
-                    {daysInMonth.map(date => {
-                      const holidayName = holidays.find(h => isSameDay(h.date, date))?.name;
-                      return (
-                        <div key={date.toISOString()} className={`h-8 text-xs rounded flex items-center justify-center relative group cursor-default transition-colors ${getDayClass(date)}`}>
-                          {format(date, 'd')}
-                          {holidayName && (<div className="hidden group-hover:block absolute bottom-full mb-2 left-1/2 -translate-x-1/2 z-10 w-40 p-2 bg-slate-800 text-white text-[11px] rounded shadow-lg text-center pointer-events-none leading-tight">{holidayName}<div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-800"></div></div>)}
-                        </div>
-                      );
-                    })}
-                  </div>
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+          <h2 className="text-lg font-bold mb-6 flex items-center gap-2 text-slate-800"><CalendarDays size={20} className="text-indigo-600"/> {year} m. šventės Lietuvoje</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+            {holidays.map((h, i) => (
+              <div key={i} className="p-3 bg-red-50 border border-red-100 rounded-xl flex items-center gap-3 group hover:bg-red-100 transition-colors">
+                <div className="bg-red-500 text-white text-[10px] font-bold p-1.5 rounded-lg min-w-[45px] text-center leading-tight">
+                  {format(h.date, 'MMM d', { locale: lt })}
                 </div>
-              );
-            })}
+                <span className="text-xs font-semibold text-red-900 leading-tight">{h.name}</span>
+              </div>
+            ))}
           </div>
         </div>
       );
     };
 
-    const App = () => {
-      const SAMPLE_BALANCES = [];
-      const SAMPLE_REQUESTS = [];
+    const AppWrapper = () => {
+      const [balances, setBalances] = useState(() => JSON.parse(localStorage.getItem('lt_vac_bal') || '[]'));
+      const [requests, setRequests] = useState(() => JSON.parse(localStorage.getItem('lt_vac_req') || '[]'));
 
-      const [balances, setBalances] = useState(() => {
-        const saved = localStorage.getItem('lt_vacation_balances');
-        return saved ? JSON.parse(saved) : SAMPLE_BALANCES;
-      });
-      const [requests, setRequests] = useState(() => {
-        const saved = localStorage.getItem('lt_vacation_requests');
-        return saved ? JSON.parse(saved) : SAMPLE_REQUESTS;
-      });
+      useEffect(() => localStorage.setItem('lt_vac_bal', JSON.stringify(balances)), [balances]);
+      useEffect(() => localStorage.setItem('lt_vac_req', JSON.stringify(requests)), [requests]);
 
-      useEffect(() => { localStorage.setItem('lt_vacation_balances', JSON.stringify(balances)); }, [balances]);
-      useEffect(() => { localStorage.setItem('lt_vacation_requests', JSON.stringify(requests)); }, [requests]);
+      const result = useMemo(() => {
+        let totalUsed = 0;
+        let unpaidDaysTotal = 0;
+        let nemokamosExcessTotal = 0;
+        const today = new Date();
+        
+        const balanceState = balances.map(b => {
+          const periodEnd = new Date(b.periodEnd);
+          const diffYears = (today.getTime() - periodEnd.getTime()) / (1000 * 60 * 60 * 24 * 365.25);
+          let isExpired = false;
+          if (b.type === 'Kasmetinės' && diffYears > 3) isExpired = true;
+          if (b.type === 'Papildomos' && periodEnd.getFullYear() < today.getFullYear()) isExpired = true;
+          return { ...b, remaining: isExpired ? 0 : b.totalDays, isExpired, originalRemaining: b.totalDays };
+        });
 
-      const addBalance = (b) => setBalances(prev => [...prev, b]);
-      const removeBalance = (id) => setBalances(prev => prev.filter(b => b.id !== id));
-      const addRequest = (r) => setRequests(prev => [...prev, r]);
-      const removeRequest = (id) => setRequests(prev => prev.filter(r => r.id !== id));
+        let expiredDaysTotal = balanceState.reduce((acc, b) => acc + (b.isExpired ? b.originalRemaining : 0), 0);
 
-      const handleExportData = () => {
-        const headers = ['Duomenų tipas', 'ID', 'Tipas', 'Laikotarpis Nuo', 'Laikotarpis Iki', 'Dienų skaičius'];
-        const balanceRows = balances.map(b => ['Likutis', b.id, b.type, b.periodStart, b.periodEnd, b.totalDays].join(','));
-        const requestRows = requests.map(r => ['Prašymas', r.id, r.type, r.startDate, r.endDate, ''].join(','));
-        const csvContent = [headers.join(','), ...balanceRows, ...requestRows].join('\n');
-        const blob = new Blob(["\ufeff" + csvContent], { type: 'text/csv;charset=utf-8;' });
-        const link = document.createElement('a');
-        if (link.download !== undefined) {
-            const url = URL.createObjectURL(blob);
-            link.setAttribute('href', url);
-            link.setAttribute('download', `atostogu_duomenys_${new Date().toISOString().split('T')[0]}.csv`);
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-        }
-      };
+        [...requests].sort((a,b) => a.startDate.localeCompare(b.startDate)).forEach(req => {
+          let daysNeeded = calculateWorkingDays(req.startDate, req.endDate);
+          
+          if (req.type === 'Nemokamos') {
+            const paidNemokamosLimit = 14;
+            if (daysNeeded > paidNemokamosLimit) {
+              const excess = daysNeeded - paidNemokamosLimit;
+              daysNeeded = paidNemokamosLimit;
+              unpaidDaysTotal += excess;
+              nemokamosExcessTotal += excess;
+            }
+          }
 
-      const result = useCalculation(balances, requests);
+          balanceState.filter(s => s.type === req.type && !s.isExpired).sort((a,b) => a.periodStart.localeCompare(b.periodStart)).forEach(s => {
+            const deduct = Math.min(daysNeeded, s.remaining);
+            s.remaining -= deduct;
+            daysNeeded -= deduct;
+            totalUsed += deduct;
+          });
+          
+          if (daysNeeded > 0) unpaidDaysTotal += daysNeeded;
+        });
+
+        return { 
+          summaries: balanceState, 
+          totalUsed, 
+          totalRemaining: balanceState.reduce((a, b) => a + b.remaining, 0),
+          unpaidDays: unpaidDaysTotal,
+          expiredDays: expiredDaysTotal,
+          nemokamosExcessDays: nemokamosExcessTotal
+        };
+      }, [balances, requests]);
 
       return (
-        <div className="min-h-screen bg-slate-50 pb-20 font-sans">
-          <header className="bg-white border-b border-slate-200 sticky top-0 z-20">
-            <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="bg-blue-600 p-2 rounded-lg text-white"><Calculator size={24} /></div>
-                <h1 className="text-xl font-bold text-slate-800 tracking-tight">Atostogų <span className="text-blue-600">skaičiuoklė</span></h1>
-              </div>
-              <div className="flex items-center gap-2 sm:gap-4">
-                <button onClick={handleExportData} className="text-sm text-slate-600 hover:text-blue-600 font-medium flex items-center gap-2 transition-colors px-3 py-2 rounded-lg hover:bg-blue-50" title="Atsisiųsti duomenis CSV formatu"><Download size={18} /><span className="hidden sm:inline">Eksportuoti duomenis</span></button>
-                <div className="h-6 w-px bg-slate-200 hidden sm:block"></div>
-                <button onClick={() => { if(confirm("Ar tikrai norite išvalyti visus duomenis?")) { setBalances([]); setRequests([]); } }} className="text-sm text-red-500 hover:text-red-700 font-medium flex items-center gap-2 transition-colors px-3 py-2 rounded-lg hover:bg-red-50"><Trash2 size={18} /><span className="hidden sm:inline">Išvalyti viską</span></button>
-              </div>
+        <div className="max-w-5xl mx-auto p-4 md:p-8 space-y-8 animate-fade-in">
+          <header className="flex items-center justify-between bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+            <div className="flex items-center gap-4">
+              <div className="bg-indigo-600 p-3 rounded-2xl text-white shadow-lg shadow-indigo-100"><Calculator size={28}/></div>
+              <h1 className="text-xl md:text-2xl font-bold text-slate-800">Atostogų <span className="text-indigo-600">skaičiuoklė</span></h1>
             </div>
+            <button onClick={() => { if(confirm('Išvalyti viską?')) { setBalances([]); setRequests([]); } }} className="text-xs font-bold text-red-400 hover:text-red-600 flex items-center gap-1 transition-colors"><Trash2 size={14}/> Išvalyti</button>
           </header>
-          <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-            <div className="space-y-8">
-              <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 text-sm text-blue-800"><p><strong>Kaip tai veikia?</strong> Įveskite sukauptas atostogų dienas pagal laikotarpius (kasmetines atostogas už darbo metus ar tikslines už kalendorinius metus) ir jūsų planuojamas atostogas. Sistema automatiškai paskaičiuos, kiek darbo dienų bus panaudota, atsižvelgiant į Lietuvos šventines dienas ir savaitgalius. Pirmiausia surašomi seniausių laikotarpių likučiai.</p></div>
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2"><BalanceForm balances={balances} onAdd={addBalance} onRemove={removeBalance} /></div>
-                <div><VacationInput requests={requests} onAdd={addRequest} onRemove={removeRequest} /></div>
-              </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-2 space-y-8">
+              <BalanceForm balances={balances} onAdd={b => setBalances([...balances, b])} onRemove={id => setBalances(balances.filter(x => x.id !== id))} />
               <ResultSummary result={result} />
-              <HolidayCalendar />
             </div>
-          </main>
+            <div>
+              <VacationInput requests={requests} onAdd={r => setRequests([...requests, r])} onRemove={id => setRequests(requests.filter(x => x.id !== id))} />
+            </div>
+          </div>
+          <HolidayCalendar />
         </div>
       );
     };
 
-    // --- RENDER ---
     const root = createRoot(document.getElementById('root'));
-    root.render(<App />);
+    root.render(<AppWrapper />);
   </script>
 </body>
 </html>

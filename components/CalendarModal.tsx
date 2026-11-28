@@ -179,9 +179,9 @@ export const CalendarModal: React.FC<Props> = ({
             <div className="text-sm text-slate-600">
                 {tempStart ? (
                         tempEnd ? (
-                        <span className="font-medium text-blue-700">{format(tempStart, 'MM-dd')} — {format(tempEnd, 'MM-dd')}</span>
+                        <span className="font-medium text-blue-700">{format(tempStart, 'dd.MM.yyyy')} — {format(tempEnd, 'dd.MM.yyyy')}</span>
                         ) : (
-                        <span className="font-medium text-blue-700">{format(tempStart, 'MM-dd')}</span>
+                        <span className="font-medium text-blue-700">{format(tempStart, 'dd.MM.yyyy')}</span>
                         )
                 ) : (
                     <span className="text-slate-400 italic">Nepasirinkta</span>

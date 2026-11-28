@@ -5,6 +5,7 @@ import { VacationInput } from './components/VacationInput';
 import { ResultSummary } from './components/ResultSummary';
 import { HolidayCalendar } from './components/HolidayCalendar';
 import { useCalculation } from './hooks/useCalculation';
+import { calculateWorkingDays } from './utils/dateUtils';
 import { Calculator, Download, Trash2 } from 'lucide-react';
 
 const SAMPLE_BALANCES: Balance[] = [];
@@ -41,20 +42,57 @@ const App: React.FC = () => {
   const removeRequest = (id: string) => setRequests(prev => prev.filter(r => r.id !== id));
 
   const handleExportData = () => {
-    const headers = ['Duomenų tipas', 'ID', 'Tipas', 'Laikotarpis Nuo', 'Laikotarpis Iki', 'Dienų skaičius'];
+    const headers = [
+      'Kategorija', 
+      'ID', 
+      'Tipas', 
+      'Laikotarpis Nuo', 
+      'Laikotarpis Iki', 
+      'Sukaupta/Prašoma (d.d.)', 
+      'Panaudota (d.d.)', 
+      'Likutis (d.d.)'
+    ];
     
-    const balanceRows = balances.map(b => 
-      ['Likutis', b.id, b.type, b.periodStart, b.periodEnd, b.totalDays].join(',')
+    const delimiter = ';'; // Semicolon is better for Excel in LT locale
+    
+    const escape = (val: any) => {
+      const str = val === null || val === undefined ? '' : String(val);
+      if (str.includes(delimiter) || str.includes('"') || str.includes('\n')) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const balanceRows = result.balanceSummaries.map(b => 
+      [
+        'Likutis', 
+        b.balanceId, 
+        b.type, 
+        b.periodStart, 
+        b.periodEnd, 
+        b.originalTotal, 
+        (b.originalTotal - b.remaining).toFixed(2), 
+        b.remaining.toFixed(2)
+      ].map(escape).join(delimiter)
     );
     
-    const requestRows = requests.map(r => 
-      ['Prašymas', r.id, r.type, r.startDate, r.endDate, ''].join(',')
+    const logRows = result.logs.map(log => 
+      [
+        'Panaudojimas',
+        log.requestId,
+        log.requestType,
+        log.requestPeriod.start,
+        log.requestPeriod.end,
+        '',
+        log.daysDeducted.toFixed(2),
+        log.balanceId === 'unpaid' ? 'Trūkumas' : `${log.balancePeriod.start} — ${log.balancePeriod.end}`
+      ].map(escape).join(delimiter)
     );
 
     const csvContent = [
-      headers.join(','),
+      headers.map(escape).join(delimiter),
       ...balanceRows,
-      ...requestRows
+      ...logRows
     ].join('\n');
 
     // Add BOM for Excel UTF-8 compatibility
@@ -99,10 +137,8 @@ const App: React.FC = () => {
             <div className="h-6 w-px bg-slate-200 hidden sm:block"></div>
             <button 
               onClick={() => {
-                if(confirm("Ar tikrai norite išvalyti visus duomenis?")) {
-                  setBalances([]);
-                  setRequests([]);
-                }
+                setBalances([]);
+                setRequests([]);
               }}
               className="text-sm text-red-500 hover:text-red-700 font-medium flex items-center gap-2 transition-colors px-3 py-2 rounded-lg hover:bg-red-50"
             >
@@ -118,7 +154,13 @@ const App: React.FC = () => {
           
           {/* Info Block */}
           <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 text-sm text-blue-800">
-            <p><strong>Kaip tai veikia?</strong> Įveskite sukauptas atostogų dienas pagal laikotarpius (kasmetines atostogas už darbo metus ar tikslines už kalendorinius metus) ir jūsų planuojamas atostogas. Sistema automatiškai paskaičiuos, kiek darbo dienų bus panaudota, atsižvelgiant į Lietuvos šventines dienas ir savaitgalius. Pirmiausia surašomi seniausių laikotarpių likučiai.</p>
+            <p className="mb-2"><strong>Kaip tai veikia?</strong> Įveskite sukauptas atostogų dienas pagal laikotarpius ir savo planuojamas atostogas. Sistema automatiškai paskaičiuos panaudojimą pagal Lietuvos šventes ir savaitgalius.</p>
+            <ul className="list-disc list-inside space-y-1 text-xs opacity-90">
+              <li><strong>3 metų taisyklė:</strong> Kasmetinės atostogos anuliuojamos po 3 metų.</li>
+              <li><strong>Papildomos atostogos:</strong> Galioja tik einamaisiais kalendoriniais metais.</li>
+              <li><strong>Darbo metai:</strong> Skaičiuojami nuo jūsų įsidarbinimo datos (pvz., 2013-05-04 iki 2014-05-03).</li>
+              <li><strong>Nemokamos atostogos:</strong> Rekomenduojama neviršyti 14 d.d. per darbo metus.</li>
+            </ul>
           </div>
 
           {/* Input Section Grid */}

@@ -14,9 +14,11 @@ import {
 import { lt } from 'date-fns/locale';
 import { getLithuanianHolidaysData } from '../utils/dateUtils';
 import { ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
 
 export const HolidayCalendar: React.FC = () => {
   const [year, setYear] = useState(new Date().getFullYear());
+  const [hoveredDate, setHoveredDate] = useState<string | null>(null);
 
   const holidays = useMemo(() => getLithuanianHolidaysData(year), [year]);
 
@@ -117,21 +119,34 @@ export const HolidayCalendar: React.FC = () => {
                 
                 {daysInMonth.map(date => {
                   const holidayName = getHolidayName(date);
+                  const dateKey = date.toISOString();
+                  const isHovered = hoveredDate === dateKey;
+
                   return (
                     <div 
-                      key={date.toISOString()}
+                      key={dateKey}
+                      onMouseEnter={() => holidayName && setHoveredDate(dateKey)}
+                      onMouseLeave={() => setHoveredDate(null)}
                       className={`
                         h-8 text-xs rounded flex items-center justify-center relative group cursor-default transition-colors
                         ${getDayClass(date)}
                       `}
                     >
                       {format(date, 'd')}
-                      {holidayName && (
-                        <div className="hidden group-hover:block absolute bottom-full mb-2 left-1/2 -translate-x-1/2 z-10 w-40 p-2 bg-slate-800 text-white text-[11px] rounded shadow-lg text-center pointer-events-none leading-tight">
-                          {holidayName}
-                          <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-800"></div>
-                        </div>
-                      )}
+                      <AnimatePresence>
+                        {holidayName && isHovered && (
+                          <motion.div 
+                            initial={{ opacity: 0, y: 5, x: '-50%' }}
+                            animate={{ opacity: 1, y: 0, x: '-50%' }}
+                            exit={{ opacity: 0, y: 5, x: '-50%' }}
+                            transition={{ duration: 0.15 }}
+                            className="absolute bottom-full mb-2 left-1/2 z-20 w-40 p-2 bg-slate-900 text-white text-[11px] rounded-lg shadow-xl text-center pointer-events-none leading-tight font-medium border border-slate-700"
+                          >
+                            {holidayName}
+                            <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900"></div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
                   );
                 })}

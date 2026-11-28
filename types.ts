@@ -12,6 +12,8 @@ export interface VacationRequest {
   type: string; // e.g., "Kasmetinės", "Nemokamos"
   startDate: string; // ISO Date string YYYY-MM-DD
   endDate: string;   // ISO Date string YYYY-MM-DD
+  workDays?: number;
+  reminderDate?: string; // ISO Date string YYYY-MM-DD
 }
 
 export interface ConsumptionLog {
@@ -31,6 +33,8 @@ export interface BalanceSummary {
   periodStart: string;
   periodEnd: string;
   type: string;
+  isExpired?: boolean;
+  warning?: string;
 }
 
 export interface CalculationResult {
@@ -39,4 +43,7 @@ export interface CalculationResult {
   totalUsed: number;
   totalRemaining: number;
   unpaidDays: number; // Days requested but no balance available
+  expiredDays?: number;
+  nemokamosExcessDays?: number;
 }
+

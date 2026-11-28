@@ -1,10 +1,11 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { VacationRequest } from '../types';
-import { Plus, Trash2, Calendar as CalendarIcon, AlertCircle, X, Check, CalendarPlus, Mail, Bell } from 'lucide-react';
+import { Plus, Trash2, Calendar as CalendarIcon, AlertCircle, X, Check, CalendarPlus, Mail, Bell, Clock } from 'lucide-react';
 import { formatDateLT, calculateWorkingDays, isWorkingDay } from '../utils/dateUtils';
-import { parseISO, areIntervalsOverlapping, addDays, format, differenceInCalendarDays } from 'date-fns';
+import { parseISO, areIntervalsOverlapping, addDays, format, differenceInCalendarDays, isSameDay, startOfDay } from 'date-fns';
 import { CalendarModal } from './CalendarModal';
+import { motion, AnimatePresence } from 'motion/react';
 
 interface Props {
   requests: VacationRequest[];
@@ -14,13 +15,48 @@ interface Props {
 
 export const VacationInput: React.FC<Props> = ({ requests, onAdd, onRemove }) => {
   const [type, setType] = useState('Kasmetinės');
+  const [customType, setCustomType] = useState('');
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
+  const [reminderDate, setReminderDate] = useState('');
+  const [showReminderPrompt, setShowReminderPrompt] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   
   // State for confirmation modal
   const [pendingRequest, setPendingRequest] = useState<VacationRequest | null>(null);
+
+  // Check for reminders on mount and when requests change
+  useEffect(() => {
+    const checkReminders = () => {
+      if (typeof window === 'undefined' || !('Notification' in window)) return;
+      
+      const today = startOfDay(new Date());
+      requests.forEach(req => {
+        if (req.reminderDate && isSameDay(parseISO(req.reminderDate), today)) {
+          // Show notification if permission granted
+          if (Notification.permission === 'granted') {
+            new Notification('Atostogų priminimas', {
+              body: `Nepamirškite: jūsų ${req.type} atostogos prasideda ${formatDateLT(req.startDate)}!`,
+              icon: '/favicon.ico'
+            });
+          }
+        }
+      });
+    };
+
+    checkReminders();
+    // Also check every hour
+    const interval = setInterval(checkReminders, 3600000);
+    return () => clearInterval(interval);
+  }, [requests]);
+
+  // Request notification permission
+  const requestNotificationPermission = async () => {
+    if (Notification.permission === 'default') {
+      await Notification.requestPermission();
+    }
+  };
 
   const checkForOverlap = (startDate: string, endDate: string): boolean => {
     const newStart = parseISO(startDate);
@@ -43,7 +79,7 @@ export const VacationInput: React.FC<Props> = ({ requests, onAdd, onRemove }) =>
     setError(null);
 
     if (!start || !end || !type) {
-      setError('Užpildykite visus laukus.');
+      setError('Prašome užpildyti visus laukus: pasirinkite atostogų tipą bei abi datas (nuo ir iki).');
       return;
     }
 
@@ -51,55 +87,80 @@ export const VacationInput: React.FC<Props> = ({ requests, onAdd, onRemove }) =>
     const endDateObj = parseISO(end);
 
     if (startDateObj > endDateObj) {
-        setError('Pradžios data negali būti vėlesnė už pabaigos datą.');
+        setError('Atostogų pradžios data negali būti vėlesnė už pabaigos datą. Prašome pakoreguoti pasirinktą laikotarpį.');
         return;
     }
 
     // Check if start or end date is a non-working day (weekend or holiday)
     if (!isWorkingDay(startDateObj)) {
-        setError('Atostogų pradžia negali būti savaitgalį ar šventinę dieną.');
+        setError('Atostogų pradžia turi būti darbo diena. Savaitgaliai ir šventės į atostogų trukmę įskaičiuojami automatiškai, todėl jų nereikia žymėti kaip pradžios taško.');
         return;
     }
 
     if (!isWorkingDay(endDateObj)) {
-        setError('Atostogų pabaiga negali būti savaitgalį ar šventinę dieną.');
+        setError('Atostogų pabaiga turi būti darbo diena. Prašome pasirinkti artimiausią darbo dieną kaip paskutinę atostogų dieną.');
         return;
     }
 
     if (checkForOverlap(start, end)) {
-        setError('Šiuo laikotarpiu jau suplanuotos atostogos.');
+        setError('Šis laikotarpis kertasi su jau suplanuotomis atostogomis. Prašome pasirinkti kitas datas arba pašalinti besidubliuojantį prašymą.');
         return;
     }
     
+    const finalType = type === 'Kita' ? (customType || 'Kita') : type;
+    
     const newReq: VacationRequest = {
       id: crypto.randomUUID(),
-      type,
+      type: finalType,
       startDate: start,
       endDate: end,
+      reminderDate: reminderDate || undefined
     };
 
     // Instead of adding immediately, set as pending to show confirmation
     setPendingRequest(newReq);
   };
 
+  // Update reminder prompt when dates change
+  useEffect(() => {
+    if (start) {
+      const diff = differenceInCalendarDays(parseISO(start), new Date());
+      if (diff >= 0 && diff <= 7) {
+        setShowReminderPrompt(true);
+        // Default reminder to 1 day before
+        const defaultReminder = format(addDays(parseISO(start), -1), 'yyyy-MM-dd');
+        setReminderDate(defaultReminder);
+      } else {
+        setShowReminderPrompt(false);
+        setReminderDate('');
+      }
+    }
+  }, [start]);
+
   const confirmAdd = () => {
     if (pendingRequest) {
-        onAdd(pendingRequest);
+        const workDays = calculateWorkingDays(pendingRequest.startDate, pendingRequest.endDate);
+        onAdd({
+            ...pendingRequest,
+            workDays
+        });
         setPendingRequest(null);
         // Reset dates but keep type as user might be entering multiple
         setStart('');
         setEnd('');
+        setReminderDate('');
+        setShowReminderPrompt(false);
     }
   };
 
   const cancelAdd = () => {
     setPendingRequest(null);
+    setReminderDate('');
+    setShowReminderPrompt(false);
   };
 
   const handleRemove = (id: string) => {
-    if (window.confirm('Ar tikrai norite pašalinti šį prašymą?')) {
-      onRemove(id);
-    }
+    onRemove(id);
   };
 
   const handleDateSelect = (s: string, e: string) => {
@@ -115,11 +176,22 @@ export const VacationInput: React.FC<Props> = ({ requests, onAdd, onRemove }) =>
   const addToGoogleCalendar = (req: VacationRequest) => {
     const startDate = parseISO(req.startDate);
     const endDate = parseISO(req.endDate);
+    const workDays = req.workDays || calculateWorkingDays(req.startDate, req.endDate);
+    
     // Google Calendar all-day events are exclusive of the end date, so we add 1 day
     const endExclusive = addDays(endDate, 1);
     
-    const title = encodeURIComponent(`Atostogos: ${req.type}`);
-    const details = encodeURIComponent('Suskaičiuota su Atostogų skaičiuokle.');
+    const title = encodeURIComponent(`Atostogos: ${req.type} (${workDays} d.d.)`);
+    const description = [
+      `Atostogų tipas: ${req.type}`,
+      `Laikotarpis: ${req.startDate} — ${req.endDate}`,
+      `Iš viso darbo dienų: ${workDays}`,
+      '',
+      'Suskaičiuota naudojant Atostogų skaičiuoklę:',
+      window.location.origin
+    ].join('\n');
+    
+    const details = encodeURIComponent(description);
     const dates = `${format(startDate, 'yyyyMMdd')}/${format(endExclusive, 'yyyyMMdd')}`;
     
     const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${dates}&details=${details}`;
@@ -178,18 +250,29 @@ export const VacationInput: React.FC<Props> = ({ requests, onAdd, onRemove }) =>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4 mb-6">
         <div className="flex flex-col gap-1">
           <label className="text-xs font-semibold text-slate-500 uppercase">Tipas</label>
-          <select
-            value={type}
-            onChange={(e) => setType(e.target.value)}
-            className="border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none bg-white text-sm h-[42px]"
-            required
-          >
-            <option value="Kasmetinės">Kasmetinės</option>
-            <option value="Papildomos">Papildomos</option>
-            <option value="Nemokamos">Nemokamos</option>
-            <option value="Tėvystės">Tėvystės</option>
-            <option value="Kita">Kita</option>
-          </select>
+          <div className="flex flex-col gap-2">
+            <select
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+              className="border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none bg-white text-sm h-[42px]"
+              required
+            >
+              <option value="Kasmetinės">Kasmetinės</option>
+              <option value="Papildomos">Papildomos</option>
+              <option value="Nemokamos">Nemokamos</option>
+              <option value="Kita">Kita (įrašyti...)</option>
+            </select>
+            {type === 'Kita' && (
+              <input
+                type="text"
+                value={customType}
+                onChange={(e) => setCustomType(e.target.value)}
+                placeholder="Įveskite atostogų tipą..."
+                className="border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none bg-white text-sm h-[42px] animate-in fade-in slide-in-from-top-1"
+                required
+              />
+            )}
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-4">
@@ -200,11 +283,11 @@ export const VacationInput: React.FC<Props> = ({ requests, onAdd, onRemove }) =>
             <div className="relative">
                 <input 
                     type="text" 
-                    value={start}
+                    value={start ? formatDateLT(start) : ''}
                     readOnly
                     onClick={openCalendar}
                     className="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none text-sm h-[42px] cursor-pointer bg-white"
-                    placeholder="YYYY-MM-DD"
+                    placeholder="YYYY.MM.DD"
                     required
                 />
                 <div 
@@ -215,17 +298,17 @@ export const VacationInput: React.FC<Props> = ({ requests, onAdd, onRemove }) =>
             </div>
             </div>
             <div className="flex flex-col gap-1">
-            <label className="text-xs font-semibold text-slate-500 uppercase truncate" title="Iki (MMMM-MM-DD)">
+            <label className="text-xs font-semibold text-slate-500 uppercase truncate" title="Iki (YYYY.MM.DD)">
               Iki
             </label>
             <div className="relative">
                 <input 
                     type="text" 
-                    value={end} 
+                    value={end ? formatDateLT(end) : ''} 
                     readOnly
                     onClick={openCalendar}
                     className="w-full border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none text-sm h-[42px] cursor-pointer bg-white"
-                    placeholder="YYYY-MM-DD"
+                    placeholder="YYYY.MM.DD"
                     required
                 />
                 <div 
@@ -251,6 +334,44 @@ export const VacationInput: React.FC<Props> = ({ requests, onAdd, onRemove }) =>
         >
           <Plus size={18} /> Pridėti prašymą
         </button>
+
+        <AnimatePresence>
+          {showReminderPrompt && (
+            <motion.div 
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="bg-blue-50 border border-blue-200 rounded-lg p-3 overflow-hidden"
+            >
+              <div className="flex items-center gap-2 mb-2">
+                <Clock className="text-blue-600" size={16} />
+                <span className="text-xs font-bold text-blue-800 uppercase">Nustatyti priminimą</span>
+              </div>
+              <p className="text-[10px] text-blue-700 mb-2">Atostogos prasideda greičiau nei po 7 dienų. Kada norite gauti priminimą?</p>
+              <div className="flex gap-2">
+                <input 
+                  type="date"
+                  value={reminderDate}
+                  onChange={(e) => {
+                    setReminderDate(e.target.value);
+                    requestNotificationPermission();
+                  }}
+                  className="flex-grow border border-blue-200 rounded p-1.5 text-xs outline-none focus:ring-1 focus:ring-blue-400"
+                />
+                <button 
+                  type="button"
+                  onClick={() => {
+                    setShowReminderPrompt(false);
+                    setReminderDate('');
+                  }}
+                  className="text-[10px] text-blue-500 hover:text-blue-700 font-medium"
+                >
+                  Atšaukti
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </form>
 
       <div className="space-y-3 flex-grow">
@@ -271,6 +392,11 @@ export const VacationInput: React.FC<Props> = ({ requests, onAdd, onRemove }) =>
                     <span className="text-xs text-slate-500 mt-1">
                     Reikės: <span className="font-bold text-indigo-600">{workDays} d.d.</span>
                     </span>
+                    {req.reminderDate && (
+                      <div className="flex items-center gap-1 text-[10px] text-blue-600 font-medium mt-1">
+                        <Clock size={10} /> Priminimas: {formatDateLT(req.reminderDate)}
+                      </div>
+                    )}
                 </div>
                 <button 
                     onClick={() => handleRemove(req.id)}
